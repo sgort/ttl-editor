@@ -387,16 +387,24 @@ Lock-file maintenance hands the refresh to npm, which is where the transitive
 tree moves, and Renovate documents that its own cooldown cannot apply there.
 Since [linked-data-explorer#119](https://github.com/sgort/linked-data-explorer/issues/119),
 the root `.npmrc` sets `min-release-age=14`, so npm itself will not resolve a
-version younger than 14 days. For its own update pull requests Renovate uses
-whichever cutoff is stricter, and if npm answers `ETARGET` on a security fix it
-retries without the cutoff. ICTU recommendation 6.
+version younger than 14 days. With this key present Renovate passes npm no
+`--before` of its own and leaves the cutoff to npm, on its update pull requests
+and on lock-file maintenance (`lib/modules/manager/npm/post-update/npm.ts`,
+since renovatebot/renovate#43187). Until sgort/linked-data-explorer#373 this said Renovate takes the
+stricter of two cutoffs and retries without one on `ETARGET`: the first applies
+only to a `before=` key, and the retry only drops a `--before` Renovate passed
+itself. **So a security fix younger than 14 days stops at npm.** Renovate raises
+the pull request without waiting, npm refuses the version, and Renovate does not
+retry; update the lockfile on that branch by hand with
+`npm install <package>@<version> --min-release-age=0`, and say why in the pull
+request. ICTU recommendation 6.
 
 Two places it does not reach, both measured on 19 September 2026:
 
 - **`npm ci`** ignores it on purpose (npm/cli#9281). CI only runs `npm ci`, so
   it cannot fail on it, and is not protected by it.
-- **npm older than 11.10** ignores it without a warning. Node 24.22.1, which
-  `.nvmrc` names, bundles npm 11.19, so this repository's own toolchain is
+- **npm older than 11.10** ignores it without a warning. The Node 24 that
+  `.nvmrc` names bundles npm 11.19, so this repository's own toolchain is
   covered; `scripts/check-deps.sh` warns at every dev-server start and push when
   a machine runs something older.
 
